@@ -1,0 +1,38 @@
+# ============================================================
+# CardioAI - 心血管疾病智能辅助系统 环境配置
+# ============================================================
+#
+# 第一步：创建 conda 虚拟环境（Python 3.10）
+#    conda create -n cardioenv python=3.10
+#    conda activate cardioenv
+#
+# 第二步：安装本文件所有依赖
+#    pip install -r requirements.txt
+#
+# ============================================================
+
+# --- 数据处理 ---
+pandas
+openpyxl
+numpy
+
+# --- 机器学习 ---
+scikit-learn
+xgboost
+joblib
+
+# --- 可视化仪表盘 (Streamlit) ---
+streamlit
+plotly
+
+# --- 后端预测 API (Flask) ---
+Flask
+
+# --- 环境变量管理 ---
+python-dotenv
+
+# --- AI 语音问答 (LangChain + DeepSeek + CosyVoice) ---
+langchain-openai
+langchain-core
+dashscope
+requests

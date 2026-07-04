@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CardioAI - 智能语音问答</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&display=swap" rel="stylesheet" />
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 50%, #a5d6a7 100%);
+            min-height: 100vh;
+            display: flex; justify-content: center; align-items: flex-start;
+            padding: 2rem 1rem;
+        }
+        .container { max-width: 760px; width: 100%; }
+
+        .header { text-align: center; margin-bottom: 2rem; }
+        .header h1 { font-size: 2rem; font-weight: 700; color: #2e7d32; }
+        .header .icon { font-size: 2.8rem; }
+        .header p { color: #555; margin-top: 0.3rem; font-size: 0.95rem; }
+
+        .card {
+            background: #fff; border-radius: 16px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.10);
+            padding: 1.8rem; margin-bottom: 1.5rem;
+        }
+
+        /* Chat */
+        .chat-history {
+            max-height: 420px; overflow-y: auto;
+            margin-bottom: 1rem; display: flex; flex-direction: column;
+            gap: 1rem; padding-right: 0.3rem;
+        }
+        .chat-history::-webkit-scrollbar { width: 5px; }
+        .chat-history::-webkit-scrollbar-thumb { background: #ccc; border-radius: 10px; }
+
+        .msg { display: flex; gap: 0.7rem; max-width: 92%; }
+        .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+        .msg.bot { align-self: flex-start; }
+
+        .msg-avatar {
+            width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+        }
+        .msg.user .msg-avatar { background: #e8f5e9; }
+        .msg.bot .msg-avatar { background: #e3f2fd; }
+
+        .msg-bubble {
+            padding: 0.7rem 1rem; border-radius: 14px;
+            font-size: 0.92rem; line-height: 1.55; word-break: break-word;
+        }
+        .msg.user .msg-bubble { background: #e8f5e9; color: #1b5e20; border-bottom-right-radius: 4px; }
+        .msg.bot .msg-bubble { background: #f5f5f5; color: #333; border-bottom-left-radius: 4px; }
+        .msg.bot .msg-bubble.has-audio { border-bottom-left-radius: 0; }
+
+        /* Audio bar */
+        .audio-bar {
+            margin-top: 0.6rem; padding-top: 0.5rem;
+            border-top: 1px solid #e0e0e0;
+        }
+        .audio-bar audio { width: 100%; height: 36px; display: block; }
+        .audio-bar .audio-label {
+            font-size: 0.75rem; color: #888; margin-bottom: 0.3rem;
+            display: flex; align-items: center; gap: 0.3rem;
+        }
+        .audio-bar .play-btn {
+            display: flex; align-items: center; justify-content: center;
+            gap: 0.4rem; width: 100%; padding: 0.5rem;
+            border: 1.5px solid #43a047; border-radius: 10px;
+            background: #e8f5e9; color: #2e7d32;
+            font-size: 0.9rem; font-weight: 500; font-family: inherit;
+            cursor: pointer; transition: background 0.15s;
+        }
+        .audio-bar .play-btn:hover { background: #c8e6c9; }
+        .audio-bar .play-btn.playing { background: #fff3e0; border-color: #ff9800; color: #e65100; }
+
+        .audio-bar .tts-failed {
+            font-size: 0.78rem; color: #999; text-align: center; padding: 0.3rem 0;
+        }
+
+        /* Input */
+        .input-row { display: flex; gap: 0.6rem; }
+        .input-row input {
+            flex: 1; padding: 0.75rem 1rem;
+            border: 1.5px solid #ddd; border-radius: 12px;
+            font-size: 0.95rem; font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        .input-row input:focus {
+            outline: none; border-color: #43a047;
+            box-shadow: 0 0 0 3px rgba(67,160,71,0.12);
+        }
+        .input-row button {
+            padding: 0.75rem 1.5rem;
+            background: linear-gradient(135deg, #43a047, #2e7d32);
+            color: #fff; border: none; border-radius: 12px;
+            font-size: 1rem; font-weight: 600; font-family: inherit;
+            cursor: pointer; white-space: nowrap;
+            transition: transform 0.15s, box-shadow 0.2s;
+            box-shadow: 0 4px 14px rgba(67,160,71,0.35);
+        }
+        .input-row button:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(67,160,71,0.4); }
+        .input-row button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        /* Status */
+        .status-bar {
+            font-size: 0.8rem; color: #999; text-align: center;
+            min-height: 1.2rem; margin-bottom: 0.6rem;
+        }
+        .status-bar.error { color: #e53935; }
+        .status-bar.thinking { color: #2e7d32; }
+
+        /* Suggestions */
+        .suggestions {
+            display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem;
+        }
+        .suggestions button {
+            padding: 0.4rem 0.8rem;
+            border: 1.5px solid #c8e6c9; border-radius: 50px;
+            background: #f1f8f1; color: #2e7d32;
+            font-size: 0.82rem; font-family: inherit; cursor: pointer;
+            transition: all 0.15s;
+        }
+        .suggestions button:hover { background: #c8e6c9; border-color: #43a047; }
+
+        .footer { text-align: center; font-size: 0.78rem; color: #999; margin-top: 1.5rem; }
+
+        .empty-chat {
+            text-align: center; padding: 2.5rem 1rem; color: #bbb;
+        }
+        .empty-chat .icon { font-size: 3rem; }
+        .empty-chat p { margin-top: 0.5rem; font-size: 0.9rem; }
+
+        @media (max-width: 600px) {
+            body { padding: 1rem 0.75rem; }
+            .card { padding: 1.25rem; }
+            .header h1 { font-size: 1.5rem; }
+            .msg { max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <div class="header">
+        <div class="icon">🩺</div>
+        <h1>CardioAI 语音问答</h1>
+        <p>心血管健康智能顾问 · 支持语音播报</p>
+    </div>
+
+    <div class="card">
+        <div id="chatHistory" class="chat-history">
+            <div class="empty-chat" id="emptyState">
+                <div class="icon">💬</div>
+                <p>输入您的心血管健康问题，AI 顾问将为您解答</p>
+            </div>
+        </div>
+
+        <div id="statusBar" class="status-bar"></div>
+
+        <div class="suggestions" id="suggestionRow">
+            <button data-q="高血压患者日常饮食需要注意什么？">高血压饮食</button>
+            <button data-q="正常血压范围是多少？">正常血压范围</button>
+            <button data-q="如何预防心血管疾病？">预防建议</button>
+            <button data-q="体检胆固醇偏高怎么办？">胆固醇偏高</button>
+        </div>
+
+        <div class="input-row">
+            <input type="text" id="questionInput"
+                   placeholder="请输入您的心血管健康问题…" autocomplete="off" />
+            <button id="askBtn">发送</button>
+        </div>
+    </div>
+
+    <div class="footer">CardioAI — 本回答仅供参考，不构成医疗建议</div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    const chatHistory   = document.getElementById('chatHistory');
+    const emptyState    = document.getElementById('emptyState');
+    const questionInput = document.getElementById('questionInput');
+    const askBtn        = document.getElementById('askBtn');
+    const statusBar     = document.getElementById('statusBar');
+    const suggestionRow = document.getElementById('suggestionRow');
+
+    // ─── 添加消息 ───
+    function addMessage(role, text, audioBase64) {
+        emptyState.style.display = 'none';
+
+        const div = document.createElement('div');
+        div.className = `msg ${role}`;
+
+        // Avatar
+        const avatar = document.createElement('div');
+        avatar.className = 'msg-avatar';
+        avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+        // Bubble
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        if (role === 'bot' && audioBase64) bubble.classList.add('has-audio');
+
+        const textP = document.createElement('p');
+        textP.style.margin = '0';
+        textP.textContent = text;
+        bubble.appendChild(textP);
+
+        // 机器人 → 语音区域
+        if (role === 'bot') {
+            if (audioBase64) {
+                const audioBar = document.createElement('div');
+                audioBar.className = 'audio-bar';
+
+                const label = document.createElement('div');
+                label.className = 'audio-label';
+                label.textContent = '🔊 语音回答';
+                audioBar.appendChild(label);
+
+                // 播放按钮（用户手势驱动，可靠播放）
+                const playBtn = document.createElement('button');
+                playBtn.className = 'play-btn';
+                playBtn.textContent = '▶ 播放语音';
+                audioBar.appendChild(playBtn);
+
+                // 原生 audio 控件（备选，用户也可点击它播放）
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.preload = 'auto';
+                audio.style.cssText = 'margin-top:0.4rem;';
+                audio.src = `data:audio/mp3;base64,${audioBase64}`;
+                audioBar.appendChild(audio);
+
+                bubble.appendChild(audioBar);
+
+                // ─── 点击播放按钮 ───
+                playBtn.addEventListener('click', function() {
+                    if (audio.paused) {
+                        // 用户手势 → play() 一定成功
+                        audio.play();
+                        playBtn.textContent = '⏸ 暂停';
+                        playBtn.classList.add('playing');
+                    } else {
+                        audio.pause();
+                        playBtn.textContent = '▶ 播放语音';
+                        playBtn.classList.remove('playing');
+                    }
+                });
+
+                // 播放结束后恢复按钮文字
+                audio.addEventListener('ended', function() {
+                    playBtn.textContent = '▶ 播放语音';
+                    playBtn.classList.remove('playing');
+                });
+
+                // 用户点击"发送"后用户手势残留窗口内尝试自动播放
+                // 多数浏览器允许在此窗口内 play()，若被阻止用户可点击播放按钮
+                setTimeout(() => {
+                    const promise = audio.play();
+                    if (promise !== undefined) {
+                        promise.then(() => {
+                            playBtn.textContent = '⏸ 暂停';
+                            playBtn.classList.add('playing');
+                        }).catch(() => {
+                            // 自动播放被阻止 → 用户点击"播放语音"按钮即可
+                        });
+                    }
+                }, 50);
+
+            } else {
+                // audioBase64 为空 → TTS 未生成，不影响文字展示
+                const note = document.createElement('p');
+                note.style.cssText = 'margin-top:0.5rem; font-size:0.75rem; color:#aaa;';
+                note.textContent = '💡 语音合成暂不可用';
+                bubble.appendChild(note);
+            }
+        }
+
+        div.appendChild(avatar);
+        div.appendChild(bubble);
+        chatHistory.appendChild(div);
+        chatHistory.scrollTop = chatHistory.scrollHeight;
+    }
+
+    function setStatus(msg, type) {
+        statusBar.textContent = msg || '';
+        statusBar.className = 'status-bar' + (type ? ' ' + type : '');
+    }
+
+    // ─── 发送问题 ───
+    async function askQuestion(question) {
+        if (!question) return;
+
+        addMessage('user', question);
+        questionInput.value = '';
+        askBtn.disabled = true;
+        setStatus('🤔 AI 顾问正在思考…', 'thinking');
+
+        try {
+            const resp = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question }),
+            });
+            const data = await resp.json();
+
+            if (!data.success) {
+                setStatus('❌ ' + (data.error || '请求失败'), 'error');
+                addMessage('bot', '抱歉，我暂时无法回答这个问题。请稍后重试。');
+                return;
+            }
+
+            // TTS 状态
+            if (data.tts_ok) {
+                setStatus('🔊 语音已就绪');
+            } else if (data.audio_base64) {
+                setStatus('🔊 语音已就绪');
+            } else {
+                setStatus('💬 文字回答（语音暂不可用）');
+            }
+
+            addMessage('bot', data.text_answer, data.audio_base64);
+
+        } catch (err) {
+            setStatus('❌ 网络错误：无法连接到服务器', 'error');
+            addMessage('bot', '网络连接失败，请确认服务已启动。');
+        } finally {
+            askBtn.disabled = false;
+            questionInput.focus();
+        }
+    }
+
+    // ─── 事件绑定 ───
+    askBtn.addEventListener('click', function() {
+        askQuestion(questionInput.value.trim());
+    });
+
+    questionInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') askQuestion(this.value.trim());
+    });
+
+    suggestionRow.addEventListener('click', function(e) {
+        const btn = e.target.closest('button');
+        if (btn && btn.dataset.q) askQuestion(btn.dataset.q);
+    });
+})();
+</script>
+</body>
+</html>
